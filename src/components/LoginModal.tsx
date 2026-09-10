@@ -27,7 +27,8 @@ export function LoginModal({ isOpen, onClose }: LoginModalProps) {
     const data = await res.json();
 
     if (res.ok) {
-      login(data.token);
+      // login(data.token);
+      login(email, password);
       onClose();
     } else {
       setError(data.error || 'Credenciais inválidas.');

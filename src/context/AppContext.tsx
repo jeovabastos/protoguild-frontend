@@ -23,7 +23,8 @@ export const CHANNELS = [
 
 interface AppContextData {
   isAdmin: boolean;
-  login: (token: string) => void;
+  // login: (token: string) => void;
+  login: (email: string, password: string) => Promise<boolean>;
   logout: () => void;
   selectedChannel: string;
   setSelectedChannel: (channel: string) => void;
@@ -51,10 +52,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [comments, setComments] = useState<Post[]>([]);
   const [isCreatingPost, setIsCreatingPost] = useState(false);
 
-  const login = (token: string) => {
-    localStorage.setItem('admin_token', token);
-    setIsAdmin(true);
-  };
+  // const login = (token: string) => {
+  //   localStorage.setItem('admin_token', token);
+  //   setIsAdmin(true);
+  // };
+
+const login = async (email: string, password: string) => {
+  try {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/posts`.replace('/posts', '/login'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const data = await response.json();
+
+    if (response.ok && data.token) {
+      // 1. Grava o token retornado na chave 'admin_token'
+      localStorage.setItem('admin_token', data.token);
+      setIsAdmin(true);
+      return true;
+    } else {
+      alert(data.error || 'Credenciais inválidas.');
+      return false;
+    }
+  } catch (err) {
+    console.error('Erro no login:', err);
+    return false;
+  }
+};
 
   const logout = () => {
     localStorage.removeItem('admin_token');
@@ -90,30 +116,74 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [selectedPost]);
 
-  const createPostOrComment = async (content: string, authorName: string) => {
-    const payload = {
-      content,
-      author_name: authorName || 'Anônimo',
-      channel: selectedChannel,
-      parent_id: selectedPost ? selectedPost.id : undefined,
-    };
+  // const createPostOrComment = async (content: string, authorName: string) => {
+  //   const payload = {
+  //     content,
+  //     author_name: authorName || 'Anônimo',
+  //     channel: selectedChannel,
+  //     parent_id: selectedPost ? selectedPost.id : undefined,
+  //   };
 
-    const res = await fetchApi('/posts', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+  //   const res = await fetchApi('/posts', {
+  //     method: 'POST',
+  //     body: JSON.stringify(payload),
+  //   });
 
-    if (!res.ok) {
-      const errorData = await res.json();
-      alert(errorData.error || 'Erro ao publicar.');
+  //   if (!res.ok) {
+  //     const errorData = await res.json();
+  //     alert(errorData.error || 'Erro ao publicar.');
+  //     return;
+  //   }
+
+  //   if (selectedPost) {
+  //     fetchComments(selectedPost.id);
+  //   } else {
+  //     setIsCreatingPost(false);
+  //     fetchPosts(selectedChannel);
+  //   }
+  // };
+
+  const createPostOrComment = async (content: string, channel: string = 'general', parentId?: string) => {
+    // 1. Resgata o token do localStorage
+    const token = localStorage.getItem('admin_token');
+
+    if (!token) {
+      alert('Sessão inválida ou expirada. Faça login novamente.');
       return;
     }
 
-    if (selectedPost) {
-      fetchComments(selectedPost.id);
-    } else {
-      setIsCreatingPost(false);
-      fetchPosts(selectedChannel);
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/posts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          // 2. OBRIGATÓRIO: Anexa o Bearer token para o Fastify liberar a escrita
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          content,
+          channel,
+          parent_id: parentId ?? null,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        alert(errorData.error || 'Erro ao publicar post.');
+        return;
+      }
+
+      const newPost = await response.json();
+
+      // 3. Atualiza o estado da lista local de posts
+      if (parentId) {
+        // Se for comentário, re-carrega ou atualiza os comentários do post
+        fetchComments(parentId);
+      } else {
+        setPosts((prevPosts) => [newPost, ...prevPosts]);
+      }
+    } catch (error) {
+      console.error('Erro ao enviar post:', error);
     }
   };
 
