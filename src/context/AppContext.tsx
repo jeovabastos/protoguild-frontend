@@ -143,49 +143,98 @@ const login = async (email: string, password: string) => {
   //   }
   // };
 
-  const createPostOrComment = async (content: string, channel: string = 'general', parentId?: string) => {
-    // 1. Resgata o token do localStorage
-    const token = localStorage.getItem('admin_token');
+  // const createPostOrComment = async (content: string, channel: string = 'general', parentId?: string) => {
+  //   // 1. Resgata o token do localStorage
+  //   const token = localStorage.getItem('admin_token');
 
-    if (!token) {
-      alert('Sessão inválida ou expirada. Faça login novamente.');
+  //   if (!token) {
+  //     alert('Sessão inválida ou expirada. Faça login novamente.');
+  //     return;
+  //   }
+
+  //   try {
+  //     const response = await fetch(`${import.meta.env.VITE_API_URL}/posts`, {
+  //       method: 'POST',
+  //       headers: {
+  //         'Content-Type': 'application/json',
+  //         // 2. OBRIGATÓRIO: Anexa o Bearer token para o Fastify liberar a escrita
+  //         'Authorization': `Bearer ${token}`,
+  //       },
+  //       body: JSON.stringify({
+  //         content,
+  //         channel,
+  //         parent_id: parentId ?? null,
+  //       }),
+  //     });
+
+  //     if (!response.ok) {
+  //       const errorData = await response.json();
+  //       alert(errorData.error || 'Erro ao publicar post.');
+  //       return;
+  //     }
+
+  //     const newPost = await response.json();
+
+  //     // 3. Atualiza o estado da lista local de posts
+  //     if (parentId) {
+  //       // Se for comentário, re-carrega ou atualiza os comentários do post
+  //       fetchComments(parentId);
+  //     } else {
+  //       setPosts((prevPosts) => [newPost, ...prevPosts]);
+  //     }
+  //   } catch (error) {
+  //     console.error('Erro ao enviar post:', error);
+  //   }
+  // };
+
+const createPostOrComment = async (content: string, channel: string = 'general', parentId?: string) => {
+  // 1. Resgata o token do localStorage
+  const token = localStorage.getItem('admin_token');
+
+  if (!token) {
+    alert('Sessão inválida ou expirada. Faça login novamente.');
+    return;
+  }
+
+  // 2. Monta o payload dinamicamente
+  const payload: Record<string, any> = {
+    content,
+    channel,
+  };
+
+  // Só insere o parent_id se ele realmente existir e não for uma string vazia
+  if (parentId && parentId.trim() !== '') {
+    payload.parent_id = parentId;
+  }
+
+  try {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/posts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload), // 👈 Envia apenas propriedades válidas (sem null)
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      alert(errorData.error || errorData.message || 'Erro ao publicar post.');
       return;
     }
 
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/posts`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          // 2. OBRIGATÓRIO: Anexa o Bearer token para o Fastify liberar a escrita
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          content,
-          channel,
-          parent_id: parentId ?? null,
-        }),
-      });
+    const newPost = await response.json();
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        alert(errorData.error || 'Erro ao publicar post.');
-        return;
-      }
-
-      const newPost = await response.json();
-
-      // 3. Atualiza o estado da lista local de posts
-      if (parentId) {
-        // Se for comentário, re-carrega ou atualiza os comentários do post
-        fetchComments(parentId);
-      } else {
-        setPosts((prevPosts) => [newPost, ...prevPosts]);
-      }
-    } catch (error) {
-      console.error('Erro ao enviar post:', error);
+    // 3. Atualiza o estado da lista local de posts
+    if (parentId) {
+      fetchComments(parentId);
+    } else {
+      setPosts((prevPosts) => [newPost, ...prevPosts]);
     }
-  };
+  } catch (error) {
+    console.error('Erro ao enviar post:', error);
+  }
+};
 
   const handleEdit = async (post: Post) => {
     const newContent = prompt('Edite seu post:', post.content);
