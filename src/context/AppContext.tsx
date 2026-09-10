@@ -187,49 +187,38 @@ const login = async (email: string, password: string) => {
   //   }
   // };
 
-const createPostOrComment = async (content: string, channel: string = 'general', parentId?: string) => {
-  // 1. Resgata o token do localStorage
-  const token = localStorage.getItem('admin_token');
-
-  if (!token) {
-    alert('Sessão inválida ou expirada. Faça login novamente.');
-    return;
-  }
-
-  // 2. Monta o payload dinamicamente
+const createPostOrComment = async (content: string, authorName: string) => {
+  // 1. Monta o payload respeitando o schema do Zod do backend
   const payload: Record<string, any> = {
     content,
-    channel,
+    author_name: authorName || 'Anônimo',
+    channel: selectedChannel,
   };
 
-  // Só insere o parent_id se ele realmente existir e não for uma string vazia
-  if (parentId && parentId.trim() !== '') {
-    payload.parent_id = parentId;
+  // Se estiver comentando dentro de um post aberto, anexa o parent_id
+  if (selectedPost?.id) {
+    payload.parent_id = selectedPost.id;
   }
 
   try {
-    const response = await fetch(`${import.meta.env.VITE_API_URL}/posts`, {
+    // 2. Usa a fetchApi para garantir que o token seja enviado e tratado
+    const response = await fetchApi('/posts', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload), // 👈 Envia apenas propriedades válidas (sem null)
+      body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
       const errorData = await response.json();
-      alert(errorData.error || errorData.message || 'Erro ao publicar post.');
+      alert(errorData.error || errorData.message || 'Erro ao publicar.');
       return;
     }
 
-    const newPost = await response.json();
-
-    // 3. Atualiza o estado da lista local de posts
-    if (parentId) {
-      fetchComments(parentId);
+    // 3. Atualiza os dados na tela
+    if (selectedPost) {
+      await fetchComments(selectedPost.id);
     } else {
-      setPosts((prevPosts) => [newPost, ...prevPosts]);
+      setIsCreatingPost(false);
+      await fetchPosts(selectedChannel);
     }
   } catch (error) {
     console.error('Erro ao enviar post:', error);
