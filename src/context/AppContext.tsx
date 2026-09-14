@@ -37,6 +37,8 @@ interface AppContextData {
   createPostOrComment: (content: string, authorName: string) => Promise<void>;
   handleEdit: (post: Post) => Promise<void>;
   handleDelete: (postId: string) => Promise<void>;
+  isGuest: boolean;
+  setIsGuest: (isGuest: boolean) => void;
 }
 
 const AppContext = createContext<AppContextData>({} as AppContextData);
@@ -51,6 +53,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedPost, setSelectedPost] = useState<Post | null>(null);
   const [comments, setComments] = useState<Post[]>([]);
   const [isCreatingPost, setIsCreatingPost] = useState(false);
+  const [isGuest, setIsGuest] = useState(false);
 
   const login = async (email: string, password: string) => {
     try {
@@ -209,6 +212,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         createPostOrComment,
         handleEdit,
         handleDelete,
+        isGuest,
+        setIsGuest
       }}
     >
       {children}
