@@ -15,24 +15,31 @@ export function LoginModal({ isOpen, onClose }: LoginModalProps) {
 
   if (!isOpen) return null;
 
+  // const handleSubmit = async (e: React.FormEvent) => {
+  //   e.preventDefault();
+  //   setError('');
+
+  //   const res = await fetchApi('/login', {
+  //     method: 'POST',
+  //     body: JSON.stringify({ email, password }),
+  //   });
+
+  //   const data = await res.json();
+
+  //   if (res.ok) {
+  //     // login(data.token);
+  //     login(email, password);
+  //     onClose();
+  //   } else {
+  //     setError(data.error || 'Credenciais inválidas.');
+  //   }
+  // };
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-
-    const res = await fetchApi('/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-
-    const data = await res.json();
-
-    if (res.ok) {
-      // login(data.token);
-      login(email, password);
-      onClose();
-    } else {
-      setError(data.error || 'Credenciais inválidas.');
-    }
+    const ok = await login(email, password);
+    if (ok) onClose();
+    else setError('Credenciais inválidas.');
   };
 
   return (

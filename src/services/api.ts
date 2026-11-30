@@ -1,27 +1,24 @@
+import { supabase } from './supabase';
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3333/api';
 
 export async function fetchApi(endpoint: string, options: RequestInit = {}) {
-  const token = localStorage.getItem('admin_token');
+  // getSession() já renova o token automaticamente quando ele expira
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
 
-  // Tipamos diretamente como Record<string, string>
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (session?.access_token) {
+    headers['Authorization'] = `Bearer ${session.access_token}`;
   }
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  return fetch(`${API_URL}${endpoint}`, {
     ...options,
     headers,
   });
-
-  if (response.status === 401 || response.status === 403) {
-    // Se o token expirou ou for inválido, limpa a sessão local
-    localStorage.removeItem('admin_token');
-  }
-
-  return response;
 }

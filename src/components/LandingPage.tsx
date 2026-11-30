@@ -1,15 +1,19 @@
-import { useApp } from '../context/AppContext';
+// import { useApp } from '../context/AppContext';
+import { useNavigate } from 'react-router-dom';
 import './LandingPage.css'
 
 export default function LandingPage() {
-    const { setIsGuest } = useApp();
+    // const { setIsGuest } = useApp();
+    const navigate = useNavigate();
+
 
     return (
         <div className='landing_page'>
             <header>
                 <h1>ProtoGuild</h1>
 
-                <button onClick={() => setIsGuest(true)}>Visitar o fórum</button>
+                {/* <button onClick={() => setIsGuest(true)}>Visitar o fórum</button> */}
+                <button onClick={() => navigate('/c/general')}>Visitar o fórum</button>
             </header>
 
             {/* Seção adicionada: Apresentação direta e propósito */}
