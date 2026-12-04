@@ -25,7 +25,10 @@ export interface Me {
   avatarUrl: string | null;
   roles: { id: string; name: string; color: string | null; position: number }[];
   permissions: string[];
+  subscriptionExpiresAt: string | null;
 }
+
+type CheckoutStatus = 'idle' | 'waiting' | 'done' | 'cancelled';
 
 export const CHANNELS = [
   { id: 'general', name: '# geral' },
@@ -43,6 +46,8 @@ interface AppContextData {
   can: (permission: string) => boolean;
   canEdit: (post: Post) => boolean;
   canDelete: (post: Post) => boolean;
+  startCheckout: (plan: 'monthly' | 'yearly') => Promise<void>;
+  checkoutStatus: CheckoutStatus;
   // navegação / dados
   selectedChannel: string;
   setSelectedChannel: (channel: string) => void;
@@ -78,7 +83,7 @@ function parseForumPath(pathname: string) {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   const {
     channel: selectedChannel,
@@ -111,7 +116,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Busca cargos/permissões quando o usuário muda (não a cada renovação de token)
+  // const userId = session?.user.id ?? null;
+  // useEffect(() => {
+  //   if (!userId) {
+  //     setMe(null);
+  //     setMeLoaded(true);
+  //     return;
+  //   }
+
+  //   let cancelled = false;
+  //   setMeLoaded(false);
+
+  //   fetchApi('/me')
+  //     .then(async (res) => {
+  //       if (cancelled) return;
+  //       setMe(res.ok ? ((await res.json()) as Me) : null);
+  //     })
+  //     .catch(() => {
+  //       if (!cancelled) setMe(null);
+  //     })
+  //     .finally(() => {
+  //       if (!cancelled) setMeLoaded(true);
+  //     });
+
+  //   return () => {
+  //     cancelled = true;
+  //   };
+  // }, [userId]);
+
+
   const userId = session?.user.id ?? null;
+
+  const refreshMe = useCallback(async () => {
+    const res = await fetchApi('/me');
+    const data = res.ok ? ((await res.json()) as Me) : null;
+    setMe(data);
+    return data;
+  }, []);
+
   useEffect(() => {
     if (!userId) {
       setMe(null);
@@ -122,11 +164,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     setMeLoaded(false);
 
-    fetchApi('/me')
-      .then(async (res) => {
-        if (cancelled) return;
-        setMe(res.ok ? ((await res.json()) as Me) : null);
-      })
+    refreshMe()
       .catch(() => {
         if (!cancelled) setMe(null);
       })
@@ -137,7 +175,61 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, refreshMe]);
+
+  // ---------- Pagamento ----------
+  const [checkoutStatus, setCheckoutStatus] = useState<CheckoutStatus>('idle');
+
+  const startCheckout = async (plan: 'monthly' | 'yearly') => {
+    // guarda a expiração atual para saber, na volta, se o pagamento já foi contabilizado
+    sessionStorage.setItem('expiry_before', me?.subscriptionExpiresAt ?? '');
+
+    const res = await fetchApi('/billing/checkout', {
+      method: 'POST',
+      body: JSON.stringify({ plan }),
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.url) {
+      alert(data.error || 'Não foi possível iniciar o pagamento.');
+      return;
+    }
+    window.location.href = data.url;
+  };
+
+  // Volta do Stripe: lê ?checkout=success|cancel e limpa o parâmetro da URL
+  useEffect(() => {
+    const result = new URLSearchParams(search).get('checkout');
+    if (!result) return;
+    navigate(pathname, { replace: true });
+    setCheckoutStatus(result === 'success' ? 'waiting' : result === 'cancel' ? 'cancelled' : 'idle');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
+  // O webhook pode chegar depois do redirect: consulta o /me até a assinatura mudar
+  useEffect(() => {
+    if (checkoutStatus !== 'waiting') return;
+
+    let attempts = 0;
+    const timer = setInterval(async () => {
+      attempts++;
+      const data = await refreshMe().catch(() => null);
+      const before = sessionStorage.getItem('expiry_before') || null;
+
+      if (data?.subscriptionExpiresAt && data.subscriptionExpiresAt !== before) {
+        setCheckoutStatus('done');
+      } else if (attempts >= 40) {
+        setCheckoutStatus('idle'); // ~2 minutos sem confirmação
+      }
+    }, 3000);
+
+    return () => clearInterval(timer);
+  }, [checkoutStatus, refreshMe]);
+
+
+
+
+  // ...................................................................
 
   const isAuthenticating = !sessionReady || (!!userId && !meLoaded);
 
@@ -372,6 +464,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         createPostOrComment,
         handleEdit,
         handleDelete,
+        startCheckout,
+        checkoutStatus
       }}
     >
       {children}

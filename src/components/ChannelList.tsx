@@ -1,4 +1,5 @@
 import { useApp, CHANNELS } from '../context/AppContext';
+import { SubscribeBox } from './SubscribeBox';
 
 export function ChannelList() {
   const { selectedChannel, setSelectedChannel, me, isAuthenticating, signInWithGoogle, signOut } = useApp();
@@ -34,6 +35,8 @@ export function ChannelList() {
           <button onClick={signInWithGoogle}>Entrar com Google</button>
         )}
       </header>
+
+      <SubscribeBox />
 
       <h3>Canais</h3>
       {CHANNELS.map((channel) => (
